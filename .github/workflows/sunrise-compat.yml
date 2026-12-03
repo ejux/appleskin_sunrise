@@ -24,7 +24,10 @@ jobs:
 
       - name: Install the Sunrise mod tool
         run: |
-          base=https://github.com/sunrise-org/sunrise/releases/download/mod-tool
+          # The tool of the build the mod is pinned to, so the packages it makes carry the
+          # uses list that build's own tool writes.
+          pinned=$(sed -n 's/^sunrise = "\(.*\)"$/\1/p' sunrise-mod.toml)
+          base="https://github.com/sunrise-org/sunrise/releases/download/sdk-$pinned"
           curl -fsSL -O "$base/tool-x86_64-unknown-linux-gnu.tar.xz"
           curl -fsSL -O "$base/SHA256SUMS"
           grep 'tool-x86_64-unknown-linux-gnu.tar.xz$' SHA256SUMS | sha256sum -c -

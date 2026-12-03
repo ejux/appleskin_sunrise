@@ -5,12 +5,34 @@ This document covers building, testing and the choices behind the Sunrise native
 ## Requirements
 
 - A Sunrise installation with native mod support.
-- The launcher's `cargo-sunrise-mod` subcommand, which also provides the pinned Rust toolchain and
-  the SDK for the game build.
+- The `cargo-sunrise-mod` tool of the build the mod is pinned to, which also provides the pinned
+  Rust toolchain and the SDK for that build.
 - The SDK build listed in `Cargo.toml` and `sunrise-mod.toml`.
 
 The project does not vendor Sunrise, Minecraft, or the SDK. `cargo sunrise-mod` fetches the pinned
 SDK into `.sunrise/sdk/` when it first runs.
+
+## The tool
+
+Each Sunrise build ships its own `cargo-sunrise-mod`, and the packages it makes carry a uses list
+whose schema the build's own tool writes. Take the tool from the SDK release of the build you
+pin, so the package stays readable by the builds that come after it:
+
+```sh
+pinned=$(sed -n 's/^sunrise = "\(.*\)"$/\1/p' sunrise-mod.toml)
+base="https://github.com/sunrise-org/sunrise/releases/download/sdk-$pinned"
+curl -fsSL -O "$base/tool-x86_64-unknown-linux-gnu.tar.xz"
+curl -fsSL -O "$base/SHA256SUMS"
+grep 'tool-x86_64-unknown-linux-gnu.tar.xz$' SHA256SUMS | sha256sum -c -
+tar -xJf tool-x86_64-unknown-linux-gnu.tar.xz
+```
+
+Put the tool on your `PATH` as `cargo-sunrise-mod`, in `~/.cargo/bin` for example. The launcher's
+own copy under `~/.sunrise/bin` matches the game build it installed.
+
+A package made with a newer tool than the player's game reads is refused with *"its package was
+made with a newer tool than this game uses"*. That is the tool's uses-list schema, not the mod's
+API: the game reads the list to decide whether the mod fits.
 
 ## Build
 

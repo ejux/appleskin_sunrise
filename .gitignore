@@ -3,6 +3,7 @@
 
 # The Sunrise mod tool, downloaded for local builds
 .tools/
+.tools-*/
 
 # Build output
 target/
