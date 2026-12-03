@@ -36,8 +36,10 @@ cargo sunrise-mod check
 cargo test
 ```
 
-`check` validates the package the same way the registry does. `cargo test` covers the plain Rust
-logic that does not need the game.
+`check` validates the package the same way the registry does. `cargo test` runs the 41 unit tests:
+the Java `Random` replay, the estimated-health loop, food component parsing, icon offsets and
+shaking, the vanilla-server estimate, and the saturation/exhaustion display choice. They need no
+running game and no host.
 
 ## Repin after a Sunrise update
 
@@ -51,16 +53,20 @@ ids and food component names that can change with the game.
 
 ## Architecture
 
-`src/lib.rs` is deliberately one file. It has four parts:
+`src/lib.rs` is deliberately one file. It has five parts:
 
 1. **Food state** — reads `minecraft:food` and `minecraft:consumable` from the stack's components,
-   including harmful effects and Regeneration, and tracks the value shown by the HUD.
+   including harmful effects and Regeneration, and tracks the value shown by the HUD. The component
+   parse lives in `food_from_tags`, independent of the game.
 2. **HUD drawing** — `health_hud` records the health-row inputs; `gui_layer_pre` draws the exhaustion
    strip below the hunger icons; `gui_layer_post` draws saturation, held-food hunger, estimated
    health, and the pulsing preview.
 3. **Tooltips and F3** — `item_tooltip` appends the icon rows; `debug_entry_lines` adds the food line.
 4. **Server sync** — `register` declares an optional payload; `server_tick` sends each player's exact
    exhaustion, saturation and the rules the health estimate needs. Clients without the mod ignore it.
+5. **Tests** — the `#[cfg(test)]` module covers the pure rules: `food_from_tags`, `estimated_health`,
+   `JavaRandom`, `offsets`, `advance_track`, `saturation_from`, `exhaustion_from` and the display
+   helpers.
 
 Settings are declared once in `settings()` and translated by the files under
 `assets/appleskin/lang/`.

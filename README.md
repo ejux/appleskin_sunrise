@@ -5,20 +5,46 @@
 [![Sunrise](https://img.shields.io/badge/Sunrise-26.3-2cc4d6?style=flat-square)](https://playsunrise.net)
 [![Minecraft](https://img.shields.io/badge/Minecraft-Java%2026.3-62b47a?style=flat-square)](https://www.minecraft.net)
 [![Rust](https://img.shields.io/badge/Rust-native%20mod-dea584?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org)
+[![Version](https://img.shields.io/badge/version-1.2.0-2cc4d6?style=flat-square)](CHANGELOG.md)
+[![Tests](https://img.shields.io/badge/tests-41%20passing-2ea043?style=flat-square)](#quality)
 [![License](https://img.shields.io/badge/license-Unlicense-blue?style=flat-square)](LICENSE)
-[![AI-assisted](https://img.shields.io/badge/AI-assisted-8b5cf6?style=flat-square)](#ai-disclosure)
+[![AI-assisted](https://img.shields.io/badge/AI--assisted-8b5cf6?style=flat-square)](#ai-disclosure)
 
 **See the food values Minecraft hides: saturation, exhaustion, held-food previews, estimated health, and tooltips.**
 
-[Install](#install) | [Features](#features) | [Settings](#settings) | [Development](docs/DEVELOPING.md) | [Contributors](#contributors)
+[Quick start](#quick-start) | [Features](#features) | [Settings](#settings) | [Quality](#quality) | [Development](docs/DEVELOPING.md) | [Contributors](#contributors)
 
 </div>
 
-AppleSkin for Sunrise is a **native Rust mod** for [Sunrise](https://playsunrise.net), the Minecraft Java Edition 26.3 client written in Rust. It is a port of [Xileon-exe's AppleSkin Horizon port](https://github.com/Xileon-exe/appleskin_horizon), which is itself a port of [squeek502's AppleSkin](https://github.com/squeek502/AppleSkin).
+AppleSkin for Sunrise is a **native Rust mod** for [Sunrise](https://playsunrise.net), the Minecraft Java Edition 26.3 client written in Rust. [ejux](https://github.com/ejux) ported it to Sunrise from [Xileon-exe's AppleSkin Horizon port](https://github.com/Xileon-exe/appleskin_horizon), which is itself a port of [squeek502's AppleSkin](https://github.com/squeek502/AppleSkin).
 
 Minecraft keeps saturation and exhaustion in the background: the hunger bar shows food, but not the hidden buffer that decides how quickly you regenerate, or what a meal is really worth. AppleSkin for Sunrise puts those numbers back on screen, using the game's own food data so data-pack and modded food work too.
 
 Nothing leaves your computer and nothing is written to your world.
+
+## Quick start
+
+### Install from a release (recommended)
+
+1. Download **[appleskin.smod](https://github.com/ejux/appleskin_sunrise/releases/latest/download/appleskin.smod)** (direct link).
+2. Put it in your Sunrise profile's `sunrise-native-mods` folder.
+3. Enable **AppleSkin** in the launcher's **Mods** page if it is not already on.
+4. Press **Play**.
+
+The `.smod` is a source package: the launcher compiles it against your game build the first time it starts, so there is nothing else to configure.
+
+> **Discover note:** the `appleskin` entry currently in the launcher's Discover page is a
+> different port. This repository installs from its GitHub release; a separate Discover listing
+> would need a new registry entry.
+
+## Quality
+
+- **41 unit tests, all passing.** They cover the food maths, the health estimate, component parsing, the HUD estimate, icon offsets and shaking.
+- `cargo sunrise-mod check` passes against Sunrise nightly `9425651` (Minecraft Java 26.3).
+- **22 language files**, so the settings read in the player's language.
+- Optional on both sides: vanilla servers work, and clients without the mod still join.
+- No `unsafe` code; the crate denies it.
+- Small: one Rust source file and no third-party runtime dependencies beyond the game's API.
 
 ## Features
 
@@ -50,16 +76,7 @@ The debug screen gains a compact food line with the current hunger, saturation a
 
 When you are hurt and holding food, the hearts that the food could restore are previewed on the health bar. The estimate uses the game's regeneration rules, not just the food's hunger value.
 
-## Install
-
-### Use a release build
-
-1. Download `appleskin.smod` from [Releases](https://github.com/ejux/appleskin_sunrise/releases/latest).
-2. Put it in your Sunrise profile's `sunrise-native-mods` folder.
-3. Enable **AppleSkin** in the launcher's **Mods** page if it is not already on.
-4. Press **Play**. The launcher compiles the native mod against the exact game build you are running.
-
-### Build from source
+## Build from source
 
 ```sh
 cargo sunrise-mod build
@@ -104,37 +121,57 @@ The mod is optional on both sides:
 
 Build, test, and porting notes are in [`docs/DEVELOPING.md`](docs/DEVELOPING.md).
 
+### Tests
+
+```sh
+cargo test
+```
+
+The 41 unit tests need no game and no host. They cover the Java `Random` replay, the
+estimated-health loop, food component parsing (including harmful and Regeneration effects), icon
+offsets and shaking, the vanilla-server estimate, and the saturation/exhaustion display choice.
+
 ```text
-src/lib.rs                           hooks, HUD drawing, tooltips, server sync
+src/lib.rs                           hooks, HUD drawing, tooltips, server sync, tests
 assets/appleskin/atlases/icons.json  Sunrise GUI atlas definition
 assets/appleskin/textures/gui/       HUD sheet and tooltip saturation icons
 assets/appleskin/lang/               settings translations
+page.toml, page/                     launcher Discover listing and screenshots
 sunrise-mod.toml                     Sunrise mod manifest
 Cargo.toml                           Rust crate and pinned SDK build
 ```
 
 ## Contributors
 
-- **[ejux](https://github.com/ejux)** — Sunrise port, implementation, packaging and documentation.
-- **[Xileon-exe](https://github.com/Xileon-exe)** — original Horizon port this project is ported from.
+- **[ejux](https://github.com/ejux)** — ported this Sunrise version from Xileon-exe's Horizon port; implementation, packaging and documentation.
+- **[Xileon-exe](https://github.com/Xileon-exe)** — the AppleSkin Horizon port this project is ported from.
 - **[squeek502](https://github.com/squeek502)** and contributors — original AppleSkin.
 
 See [`CONTRIBUTORS.md`](CONTRIBUTORS.md), [`CONTRIBUTING.md`](CONTRIBUTING.md), and the repository's [contributors graph](https://github.com/ejux/appleskin_sunrise/graphs/contributors).
 
 ## AI disclosure
 
-> [!NOTE]
-> **This port was developed with the assistance of an AI coding agent.**
->
-> The agent helped map the Horizon API to Sunrise's native mod API, implement the port, build the package, and write the documentation. The result was compiled against the pinned Sunrise build and checked in game.
->
-> AI-assisted projects are not for everyone. If you prefer mods made without AI involvement, this project may not be for you.
+<p align="center">
+  <a href="#ai-disclosure">
+    <img alt="AI-assisted" src="https://img.shields.io/badge/AI--assisted-8b5cf6?style=for-the-badge&logo=openai&logoColor=white">
+  </a>
+</p>
+
+**This port was developed with the assistance of an AI coding agent.**
+
+The agent helped map the Horizon API to Sunrise's native mod API, implement the port, add and run
+the unit tests, build and check the package, and write the documentation. The code is compiled
+against the pinned Sunrise build and covered by 41 unit tests.
+
+AI-assisted projects are not for everyone. If you prefer mods made without AI involvement, this
+project is not for you — and that is a perfectly reasonable preference. The disclosure is here so
+you can decide before you install, not after.
 
 ## Credits
 
 - **Original AppleSkin:** [squeek502](https://github.com/squeek502) and contributors — [squeek502/AppleSkin](https://github.com/squeek502/AppleSkin), released under **The Unlicense**.
 - **Horizon port this project is ported from:** [Xileon-exe](https://github.com/Xileon-exe) — [Xileon-exe/appleskin_horizon](https://github.com/Xileon-exe/appleskin_horizon).
-- **Sunrise port:** [ejux](https://github.com/ejux).
+- **Sunrise port:** [ejux](https://github.com/ejux) — ported to Sunrise from Xileon-exe's Horizon port.
 
 See [`NOTICE.md`](NOTICE.md) for the full attribution.
 
