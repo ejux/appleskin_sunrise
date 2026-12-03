@@ -1,0 +1,53 @@
+name: Sunrise compatibility
+
+on:
+  schedule:
+    # Daily at 09:17 UTC; GitHub may delay scheduled runs.
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the Sunrise mod tool
+        run: |
+          base=https://github.com/sunrise-org/sunrise/releases/download/mod-tool
+          curl -fsSL -O "$base/tool-x86_64-unknown-linux-gnu.tar.xz"
+          curl -fsSL -O "$base/SHA256SUMS"
+          grep 'tool-x86_64-unknown-linux-gnu.tar.xz$' SHA256SUMS | sha256sum -c -
+          tar -xJf tool-x86_64-unknown-linux-gnu.tar.xz
+          chmod +x cargo-sunrise-mod
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev
+
+      - name: Check against the current nightly
+        run: ./cargo-sunrise-mod check --build nightly
+
+      - name: Open an issue when it breaks
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh issue list --state open --search 'Sunrise compatibility check failed in:title' | grep -q .; then
+            gh issue create \
+              --title 'Sunrise compatibility check failed' \
+              --assignee ejux \
+              --body 'The scheduled check against the current Sunrise nightly failed. Run `cargo sunrise-mod pin`, fix the API breaks it reports, and close this issue.'
+          fi
+
+      - name: Close the issue when it passes
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue list --state open --search 'Sunrise compatibility check failed in:title' --json number --jq '.[].number' |
+            while read -r number; do
+              gh issue close "$number" --comment "The current Sunrise nightly builds again."
+            done

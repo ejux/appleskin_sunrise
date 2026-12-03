@@ -7,6 +7,7 @@
 [![Rust](https://img.shields.io/badge/Rust-native%20mod-dea584?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org)
 [![Version](https://img.shields.io/badge/version-1.2.0-2cc4d6?style=flat-square)](CHANGELOG.md)
 [![Tests](https://img.shields.io/badge/tests-41%20passing-2ea043?style=flat-square)](#quality)
+[![Sunrise compatibility](https://github.com/ejux/appleskin_sunrise/actions/workflows/sunrise-compat.yml/badge.svg)](https://github.com/ejux/appleskin_sunrise/actions/workflows/sunrise-compat.yml)
 [![License](https://img.shields.io/badge/license-Unlicense-blue?style=flat-square)](LICENSE)
 [![AI-assisted](https://img.shields.io/badge/AI--assisted-8b5cf6?style=flat-square)](#ai-disclosure)
 
