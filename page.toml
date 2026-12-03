@@ -1,0 +1,31 @@
+summary = "See what your food restores: HUD overlays for hunger, saturation, health and exhaustion, and food tooltips."
+
+description = """
+See what your food restores: HUD overlays for hunger, saturation, health and exhaustion, and food values in tooltips.
+
+A port of [AppleSkin](https://github.com/squeek502/AppleSkin) by squeek502 to [Sunrise](https://playsunrise.net) (Minecraft Java 26.3), ported to Sunrise by [ejux](https://github.com/ejux) from [Xileon-exe's Horizon port](https://github.com/Xileon-exe/appleskin_horizon). The original is under The Unlicense; this port is Unlicense too (see `NOTICE.md`). One native mod on Sunrise's mod API.
+
+What it does:
+
+- Shows the hunger, saturation and health the food in your hand would restore, flashing over the bars.
+- Draws your saturation over the hunger icons, and your exhaustion as a strip behind them.
+- Adds hunger and saturation rows to a food's tooltip, always or while holding Shift.
+- Shakes the overlays with the vanilla icons, and adds a `hunger, sat, exh` debug line.
+- The original's options, on the mod's page in Options > Mods.
+
+Built for Sunrise nightly 9425651 (Minecraft 26.3), with 41 unit tests covering the food maths, health estimate, icon offsets, estimate tracking and component parsing.
+"""
+
+categories = ["utility"]
+
+[[screenshots]]
+path = "page/tooltip.png"
+caption = "With Shift held, a food tooltip shows the hunger and saturation it restores."
+
+[[screenshots]]
+path = "page/hud.png"
+caption = "Holding food, the HUD flashes the hunger it would restore over the saturation overlay."
+
+[[screenshots]]
+path = "page/debug.png"
+caption = "The F3 screen gains a hunger, saturation and exhaustion line."
