@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/banner.svg" alt="AppleSkin for Sunrise" width="100%">
+<img src="docs/images/banner.png" alt="AppleSkin for Sunrise" width="100%">
 
 <br>
 
