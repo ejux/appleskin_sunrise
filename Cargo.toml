@@ -8,4 +8,4 @@ license = "Unlicense"
 sunrise-mod-api = { path = ".sunrise/sdk/api/crates/sunrise-mod-api" }
 
 [package.metadata.sunrise]
-sdk = "94256510f74e6843754e0a93fd9e4da7e45b1056"
+sdk = "814d486a73389a36d02a4e5b1e04e43edd13a439"

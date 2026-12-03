@@ -1,6 +1,9 @@
 # Sunrise SDK fetched by cargo-sunrise-mod
 .sunrise/
 
+# The Sunrise mod tool, downloaded for local builds
+.tools/
+
 # Build output
 target/
 *.smod
