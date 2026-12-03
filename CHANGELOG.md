@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.3.0 — The current Sunrise API
+
+Release: [v1.3.0-sunrise.1](https://github.com/ejux/appleskin_sunrise/releases/tag/v1.3.0-sunrise.1)
+
+- Rebuilt on the Sunrise API of 22 November: the status rows are HUD layers of their own, the
+  tooltip components are typed, and the food state travels as plain bytes.
+- **The overlays follow the status rows.** Each overlay is a HUD layer anchored to the vanilla row
+  it belongs to, and it reads that row's height from the game, so the overlays stay on the right
+  row when another mod moves it.
+- **The estimated health survives other HUD mods.** The health, the maximum health and the
+  absorption are read from the client host instead of from the HUD's own draw calls, so the
+  estimate keeps working when another mod replaces the hearts.
+- **The food values are a tooltip component**, so a tooltip lays the rows out with the rest of its
+  content and honours a stack that hides its tooltip.
+- **The overlays wait for a mount.** They are not drawn while the player rides a mount with
+  hearts of its own, and the estimated health waits for a hungry player on a world that heals.
+- **Other mods can hear this one.** `appleskin:food_values` changes what the HUD shows for the
+  food in hand, and `appleskin:hud_overlay` hides an overlay for a tick.
+- Split the code into `rules`, `sync`, `hud`, `tooltip` and `events`, with **50 unit tests**.
+
 ## 1.2.0 — Quality and packaging
 
 Release: [v1.2.0-sunrise.1](https://github.com/ejux/appleskin_sunrise/releases/tag/v1.2.0-sunrise.1)

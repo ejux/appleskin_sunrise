@@ -1,6 +1,6 @@
 # Developing AppleSkin for Sunrise
 
-This document covers building, testing and the porting choices behind the Sunrise native mod.
+This document covers building, testing and the choices behind the Sunrise native mod.
 
 ## Requirements
 
@@ -18,7 +18,7 @@ SDK into `.sunrise/sdk/` when it first runs.
 cargo sunrise-mod build
 ```
 
-`build` writes `target/sunrise-mod/appleskin.smod`.
+`build` writes `target/sunrise-mod/appleskin.smod` and `target/sunrise-mod/appleskin.page.tar`.
 
 For a development loop without packaging:
 
@@ -36,39 +36,50 @@ cargo sunrise-mod check
 cargo test
 ```
 
-`check` validates the package the same way the registry does. `cargo test` runs the 41 unit tests:
-the Java `Random` replay, the estimated-health loop, food component parsing, icon offsets and
-shaking, the vanilla-server estimate, and the saturation/exhaustion display choice. They need no
-running game and no host.
+`check` validates the package the same way the registry does. `cargo test` runs the 50 unit tests:
+the Java `Random` replay, the estimated-health loop, food component parsing (including harmful
+and Regeneration effects), icon offsets and shaking, the vanilla-server estimate, the display
+choice, the food state payload and the events other mods hear. They need no running game and no
+host.
 
 ## Repin after a Sunrise update
 
 ```sh
-cargo sunrise-mod update
+cargo sunrise-mod pin
 ```
 
-The command moves the SDK pin, reports API changes, and refuses a changed injection target until it
-is accepted explicitly. Re-test the HUD and tooltip paths after a repin; the mod relies on HUD layer
-ids and food component names that can change with the game.
+The command moves the SDK pin to the current Nightly (or to a build named on the command line),
+reports API changes, and refuses a changed injection target unless it is accepted explicitly.
+Re-test the HUD and tooltip paths after a repin: the mod relies on the status rows' layer ids and
+the food component names, which can change with the game.
+
+The daily CI job checks the mod against the newest build the registry knows, and opens an issue
+when that build breaks it. When it does, pin to that build, fix what the report lists, and close
+the issue.
 
 ## Architecture
 
-`src/lib.rs` is deliberately one file. It has five parts:
+The crate is five modules, each with one job:
 
-1. **Food state** — reads `minecraft:food` and `minecraft:consumable` from the stack's components,
-   including harmful effects and Regeneration, and tracks the value shown by the HUD. The component
-   parse lives in `food_from_tags`, independent of the game.
-2. **HUD drawing** — `health_hud` records the health-row inputs; `gui_layer_pre` draws the exhaustion
-   strip below the hunger icons; `gui_layer_post` draws saturation, held-food hunger, estimated
-   health, and the pulsing preview.
-3. **Tooltips and F3** — `item_tooltip` appends the icon rows; `debug_entry_lines` adds the food line.
-4. **Server sync** — `register` declares an optional payload; `server_tick` sends each player's exact
-   exhaustion, saturation and the rules the health estimate needs. Clients without the mod ignore it.
-5. **Tests** — the `#[cfg(test)]` module covers the pure rules: `food_from_tags`, `estimated_health`,
-   `JavaRandom`, `offsets`, `advance_track`, `saturation_from`, `exhaustion_from` and the display
-   helpers.
+1. **`rules.rs`** — the rules that need no game: what a food item gives (`food_from_tags`), what
+   the health estimate is (`estimated_health`), where the HUD icons sit (`offsets`), and what the
+   estimate says on a server without the mod (`advance_track`). Every rule here is a pure function
+   of its arguments, so each is tested on its own.
+2. **`sync.rs`** — the food state the server sends and what the client works out without it: the
+   `appleskin:food_sync` payload, the client's estimate, and the choice between the server's value
+   and the estimate.
+3. **`hud.rs`** — the overlays. Each is a HUD layer of its own, anchored to the vanilla row it
+   belongs to: `appleskin:health_height` and `appleskin:food_height` sit below the health and
+   food rows and note where those rows draw, and `appleskin:health_restored` and
+   `appleskin:food_overlay` sit above them and draw the overlays.
+4. **`tooltip.rs`** — the food values in a tooltip: a typed tooltip component, so the tooltip lays
+   the rows out with the rest of its content.
+5. **`events.rs`** — the events other mods can hear from this one.
 
-Settings are declared once in `settings()` and translated by the files under
+`src/lib.rs` holds the mod itself: the settings, the hooks, the payload channel, the debug entry
+and the wiring between the modules.
+
+Settings are declared once in `register` and translated by the files under
 `assets/appleskin/lang/`.
 
 ## Porting notes
@@ -81,7 +92,7 @@ has no equivalent hook; instead this port:
 - registers that atlas with `register_texture_atlases`,
 - draws sprites by the GUI-atlas name Sunrise assigns to the registered atlas.
 
-The transformed sprite names are the reason for the constants at the top of `src/lib.rs`:
+The transformed sprite names are the reason for the constants at the top of `src/hud.rs`:
 
 ```text
 appleskin:gui/atlases/icons/appleskin/gui/icons
@@ -97,6 +108,17 @@ Other porting differences:
 - the manifest is `sunrise-mod.toml` with a `[native]` table instead of `horizon-mod.toml`;
 - `uses.json` is generated by the build and is not committed.
 
+## Where the overlays sit
+
+The status rows are vanilla HUD layers: `minecraft:player_health` for the hearts and
+`minecraft:food_level` for the food icons. A layer registered below one of them sees the row's
+height before the row draws, so the row's top edge is the screen's bottom edge less that height.
+`ClientHost::gui_status_heights` gives both columns' heights as they stand when the layer runs.
+
+Reading the height is what keeps the overlays on the right row when another mod adds a row, or
+moves one: the mod does not assume vanilla's 39 pixels, and it does not read the HUD's own draw
+calls, so it keeps working when another mod replaces the hearts.
+
 ## Validation checklist
 
 Before publishing a change, check:
@@ -110,16 +132,18 @@ Before publishing a change, check:
 - [ ] Food tooltips show both rows, with and without `SHIFT`.
 - [ ] F3 shows hunger, saturation and exhaustion.
 - [ ] Creative and spectator players do not get survival overlays.
+- [ ] Riding a mount with hearts hides the food overlays.
 - [ ] A server without the mod still connects and shows estimated values.
 - [ ] A server with the mod sends exact values to clients.
+- [ ] Another mod that moves the status rows leaves the overlays on their rows.
 
 ## Known limitations
 
-- The HUD coordinates follow vanilla's 9 px icon layout. A mod that moves or replaces the health
-  rows may need separate integration.
 - The mod is compiled against one Sunrise build. A game update needs a repin and a new build.
 - The port keeps the original AppleSkin behaviour and settings; it does not add a custom config
   screen beyond Sunrise's mod settings page.
+- The overlays draw the vanilla rows' own icons; a mod that replaces the food icons entirely (with
+  a different style) leaves the overlays drawn over the new icons.
 
 ## Credits and licence
 
