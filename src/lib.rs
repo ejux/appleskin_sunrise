@@ -11,6 +11,8 @@
 //! - the three values on the F3 screen;
 //! - the server's exhaustion, saturation and rules, sent to each client (vanilla keeps them to
 //!   itself), as AppleSkin does.
+#![deny(unsafe_code)]
+
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -20,10 +22,10 @@ use mod_api::text::{TextContent, TextObject, TextStyle};
 use mod_api::{
     ClientHost, ClientTickPostEvent, DebugEntry, DebugEntryLinesEvent, DebugGroup, DrawContext,
     ComponentId, Flow, GameRuleValue, GuiDraw, GuiLayerPostEvent, GuiLayerPreEvent, Hand,
-    HealthHudEvent, Hooks, Identifier, ItemResource, ItemStack, ItemTooltipEvent, PayloadCodec, PayloadId, PlayerLoggedInEvent,
-    RegisterDebugEntriesEvent, RegisterTextureAtlasesEvent, RegistrationContext, Registrar,
-    ServerHost, ServerTickEvent, SettingSpec, Tag, Text, TextureAtlasRegistration, ToClient,
-    VarInt,
+    HealthHudEvent, Hooks, Identifier, ItemResource, ItemStack, ItemTooltipEvent, PayloadCodec,
+    PayloadId, PlayerLoggedInEvent, PlayerLoggedOutEvent, RegisterDebugEntriesEvent,
+    RegisterTextureAtlasesEvent, RegistrationContext, Registrar, ServerHost, ServerTickEvent,
+    SettingSpec, Tag, Text, TextureAtlasRegistration, ToClient, VarInt,
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -201,6 +203,11 @@ fn track_unsynced(level: i32, saturation: f32, count: f32) {
     let Ok(mut t) = TRACK.lock() else {
         return;
     };
+    advance_track(&mut t, level, saturation, count);
+}
+
+/// The estimate itself, without the lock, so it can be tested on its own.
+fn advance_track(t: &mut Track, level: i32, saturation: f32, count: f32) {
     if !t.valid {
         *t = Track {
             valid: true,
@@ -394,7 +401,14 @@ fn food_of(host: &dyn ClientHost, stack: &ItemStack) -> Option<Food> {
     let component = |id: &str| -> Option<Tag> {
         ComponentId::new(id).and_then(|id| resource.value(host, &id))
     };
-    let food = component("minecraft:food")?;
+    food_from_tags(
+        &component("minecraft:food")?,
+        component("minecraft:consumable").as_ref(),
+    )
+}
+
+/// The same parse without the game, so it can be tested with plain tags.
+fn food_from_tags(food: &Tag, consumable: Option<&Tag>) -> Option<Food> {
     let nutrition = number(food.get("nutrition")?)? as i32;
     let saturation = food.get("saturation").and_then(number).unwrap_or(0.0) as f32;
     let always = food
@@ -405,7 +419,7 @@ fn food_of(host: &dyn ClientHost, stack: &ItemStack) -> Option<Food> {
     // What eating it applies: harmful effects (rotten), and Regeneration's health.
     let mut rotten = false;
     let mut regeneration = 0.0_f32;
-    if let Some(consumable) = component("minecraft:consumable") {
+    if let Some(consumable) = consumable {
         if let Some(on_consume) = consumable.get("on_consume_effects") {
             for consume_effect in elements(on_consume) {
                 let Some(effects) = consume_effect.get("effects") else {
@@ -602,10 +616,15 @@ fn health_bar(draw: &mut dyn DrawContext) -> (f32, f32) {
 /// The exhaustion as the bar shows it: the server's when the mod told us, else the client's own
 /// estimate (see `Track`), else the game's count folded into a cycle.
 fn exhaustion_shown(client_value: f32) -> f32 {
-    if let Some(sync) = sync_state() {
+    exhaustion_from(client_value, sync_state(), track_state())
+}
+
+/// The same choice without the statics, so it can be tested on its own.
+fn exhaustion_from(client_value: f32, sync: Option<SyncState>, track: Option<Track>) -> f32 {
+    if let Some(sync) = sync {
         return sync.exhaustion;
     }
-    match track_state() {
+    match track {
         Some(track) => track.exhaustion,
         None => client_value.rem_euclid(MAX_EXHAUSTION),
     }
@@ -614,10 +633,15 @@ fn exhaustion_shown(client_value: f32) -> f32 {
 /// The saturation as the bar shows it: the server's, else the estimate, which follows it down as
 /// the exhaustion passes 4 between the packets the game sends.
 fn saturation_shown(client_value: f32) -> f32 {
-    if let Some(sync) = sync_state() {
+    saturation_from(client_value, sync_state(), track_state())
+}
+
+/// The same choice without the statics, so it can be tested on its own.
+fn saturation_from(client_value: f32, sync: Option<SyncState>, track: Option<Track>) -> f32 {
+    if let Some(sync) = sync {
         return sync.saturation;
     }
-    track_state().map_or(client_value, |track| track.saturation)
+    track.map_or(client_value, |track| track.saturation)
 }
 
 /// Whether the values shown are estimates: no mod on the server.
@@ -1140,6 +1164,15 @@ impl Hooks for Mod {
         }
     }
 
+    /// A player left: forget what their client was told, so the map does not grow forever.
+    fn player_logged_out(&self, _: &mut dyn ServerHost, event: &mut PlayerLoggedOutEvent<'_>) {
+        if let Ok(mut last) = LAST_SENT.lock() {
+            if let Some(map) = last.as_mut() {
+                map.remove(&event.player);
+            }
+        }
+    }
+
     /// Each server tick (`SyncHandler.onPlayerUpdate`): send each player's client their exhaustion
     /// and saturation when they moved, and the rules the estimate needs when they changed.
     fn server_tick(&self, host: &mut dyn ServerHost, _: &mut ServerTickEvent<'_>) {
@@ -1192,5 +1225,396 @@ impl Hooks for Mod {
                 );
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn close(a: f32, b: f32) -> bool {
+        (a - b).abs() < 1e-3
+    }
+
+    fn hud(health: f32, max_health: f32, absorption: f32, tick: i32) -> HudState {
+        HudState {
+            tick,
+            health,
+            max_health,
+            absorption,
+            ..HudState::default()
+        }
+    }
+
+    fn food(nutrition: i32, always: bool) -> Food {
+        Food {
+            nutrition,
+            saturation: 0.0,
+            always,
+            rotten: false,
+            regeneration: 0.0,
+        }
+    }
+
+    fn sync(saturation: f32, exhaustion: f32) -> SyncState {
+        SyncState {
+            exhaustion,
+            saturation,
+            natural_regeneration: true,
+            peaceful: false,
+        }
+    }
+
+    // ---- Java's Random, which the HUD shake replays -----------------------------------------
+
+    #[test]
+    fn java_random_seed_zero_matches_java() {
+        let mut random = JavaRandom::new(0);
+        let got: Vec<i32> = (0..5).map(|_| random.next_int(100)).collect();
+        assert_eq!(got, [60, 48, 29, 47, 15]);
+    }
+
+    #[test]
+    fn java_random_seed_42_matches_java() {
+        let mut random = JavaRandom::new(42);
+        let got: Vec<i32> = (0..5).map(|_| random.next_int(100)).collect();
+        assert_eq!(got, [30, 63, 48, 84, 70]);
+    }
+
+    #[test]
+    fn java_random_is_deterministic() {
+        let mut a = JavaRandom::new(7);
+        let mut b = JavaRandom::new(7);
+        for _ in 0..32 {
+            assert_eq!(a.next_int(17), b.next_int(17));
+        }
+    }
+
+    #[test]
+    fn java_random_next_int_stays_in_range() {
+        let mut random = JavaRandom::new(12345);
+        for bound in [2, 3, 4, 7, 10, 64, 100, 1000] {
+            for _ in 0..200 {
+                let value = random.next_int(bound);
+                assert!((0..bound).contains(&value), "{value} outside 0..{bound}");
+            }
+        }
+    }
+
+    // ---- The health estimate ---------------------------------------------------------------
+
+    #[test]
+    fn estimated_health_needs_a_hungry_player() {
+        assert_eq!(estimated_health(17, 20.0, 0.0), 0.0);
+        assert_eq!(estimated_health(0, 20.0, 0.0), 0.0);
+    }
+
+    #[test]
+    fn estimated_health_without_saturation_is_small() {
+        let health = estimated_health(20, 0.0, 0.0);
+        assert!(health > 0.0, "a full bar still regenerates");
+        assert!(health <= 4.0, "without saturation it cannot be much");
+    }
+
+    #[test]
+    fn estimated_health_saturation_helps() {
+        let dry = estimated_health(20, 0.0, 0.0);
+        let wet = estimated_health(20, 20.0, 0.0);
+        assert!(wet > dry, "{wet} should beat {dry}");
+        assert!(wet.is_finite());
+    }
+
+    #[test]
+    fn estimated_health_rejects_non_finite_inputs() {
+        assert_eq!(estimated_health(20, f32::NAN, 0.0), 0.0);
+        assert_eq!(estimated_health(20, 20.0, f32::INFINITY), 0.0);
+    }
+
+    #[test]
+    fn estimated_health_survives_extreme_exhaustion() {
+        let health = estimated_health(20, 20.0, 1_000_000.0);
+        assert!(health.is_finite());
+        assert!(health >= 0.0);
+    }
+
+    // ---- Food rules -------------------------------------------------------------------------
+
+    #[test]
+    fn can_consume_below_a_full_bar() {
+        assert!(can_consume(19, &food(4, false)));
+        assert!(can_consume(0, &food(4, false)));
+    }
+
+    #[test]
+    fn can_consume_stops_at_a_full_bar() {
+        assert!(!can_consume(20, &food(4, false)));
+    }
+
+    #[test]
+    fn can_consume_honours_always_eat() {
+        assert!(can_consume(20, &food(4, true)));
+    }
+
+    #[test]
+    fn harmful_effects_are_recognised() {
+        for effect in ["poison", "minecraft:poison", "wither", "minecraft:darkness"] {
+            assert!(is_harmful(effect), "{effect}");
+        }
+    }
+
+    #[test]
+    fn beneficial_effects_are_not_harmful() {
+        for effect in ["regeneration", "minecraft:speed", "minecraft:absorption"] {
+            assert!(!is_harmful(effect), "{effect}");
+        }
+    }
+
+    // ---- Display helpers --------------------------------------------------------------------
+
+    #[test]
+    fn whole_numbers_lose_the_decimals() {
+        assert_eq!(up_to_two_decimals(1.0), "1");
+        assert_eq!(up_to_two_decimals(0.0), "0");
+    }
+
+    #[test]
+    fn trailing_zeroes_are_trimmed() {
+        assert_eq!(up_to_two_decimals(1.2), "1.2");
+        assert_eq!(up_to_two_decimals(2.50), "2.5");
+    }
+
+    #[test]
+    fn two_decimals_are_kept() {
+        assert_eq!(up_to_two_decimals(1.25), "1.25");
+        assert_eq!(up_to_two_decimals(0.05), "0.05");
+    }
+
+    #[test]
+    fn argb_zero_is_transparent_white() {
+        assert_eq!(argb(0.0), 0x00FF_FFFF);
+    }
+
+    #[test]
+    fn argb_one_is_opaque_white() {
+        assert_eq!(argb(1.0), 0xFFFF_FFFF);
+    }
+
+    #[test]
+    fn argb_clamps_outside_the_unit_range() {
+        assert_eq!(argb(-2.0), argb(0.0));
+        assert_eq!(argb(2.0), argb(1.0));
+    }
+
+    // ---- Icon offsets -----------------------------------------------------------------------
+
+    #[test]
+    fn food_icons_run_right_to_left() {
+        let out = offsets(&hud(20.0, 20.0, 0.0, 0), 20, 20.0, false);
+        assert_eq!(out.food.len(), 10);
+        assert_eq!(out.food[0], (-9, 0));
+        assert_eq!(out.food[9], (-81, 0));
+    }
+
+    #[test]
+    fn ten_health_icons_sit_in_one_row() {
+        let out = offsets(&hud(20.0, 20.0, 0.0, 0), 20, 20.0, false);
+        assert_eq!(out.health.len(), 10);
+        assert_eq!(out.health[0], (0, 0));
+        assert_eq!(out.health[9], (72, 0));
+    }
+
+    #[test]
+    fn absorption_adds_another_health_bar() {
+        let out = offsets(&hud(20.0, 20.0, 2.0, 0), 20, 20.0, false);
+        assert_eq!(out.health.len(), 11);
+    }
+
+    #[test]
+    fn shake_stays_within_one_pixel() {
+        let out = offsets(&hud(4.0, 20.0, 0.0, 0), 20, 0.0, true);
+        for (_, y) in out.health {
+            assert!((-1..=1).contains(&y), "health y {y}");
+        }
+        for (_, y) in out.food {
+            assert!((-1..=1).contains(&y), "food y {y}");
+        }
+    }
+
+    // ---- The unsynced estimate --------------------------------------------------------------
+
+    #[test]
+    fn track_starts_from_the_games_values() {
+        let mut track = Track::default();
+        advance_track(&mut track, 18, 3.5, 1.0);
+        assert!(track.valid);
+        assert_eq!(track.last_food, 18);
+        assert!(close(track.saturation, 3.5));
+        assert_eq!(track.exhaustion, 0.0);
+    }
+
+    #[test]
+    fn track_accumulates_the_delta() {
+        let mut track = Track::default();
+        advance_track(&mut track, 18, 3.5, 1.0);
+        advance_track(&mut track, 18, 3.5, 2.25);
+        assert!(close(track.exhaustion, 1.25));
+    }
+
+    #[test]
+    fn track_wraps_exhaustion_into_saturation() {
+        let mut track = Track {
+            valid: true,
+            last_count: 0.0,
+            last_food: 20,
+            last_saturation: 5.0,
+            exhaustion: 3.9,
+            saturation: 5.0,
+        };
+        advance_track(&mut track, 20, 5.0, 0.2);
+        assert!(close(track.exhaustion, 0.1), "{:?}", track.exhaustion);
+        assert!(close(track.saturation, 4.0), "{:?}", track.saturation);
+    }
+
+    #[test]
+    fn track_resets_when_food_drops() {
+        let mut track = Track {
+            valid: true,
+            last_count: 0.0,
+            last_food: 20,
+            last_saturation: 5.0,
+            exhaustion: 3.0,
+            saturation: 5.0,
+        };
+        advance_track(&mut track, 19, 5.0, 0.0);
+        assert_eq!(track.exhaustion, 0.0);
+    }
+
+    #[test]
+    fn track_resets_when_saturation_runs_out() {
+        let mut track = Track {
+            valid: true,
+            last_count: 0.0,
+            last_food: 20,
+            last_saturation: 2.0,
+            exhaustion: 3.0,
+            saturation: 2.0,
+        };
+        advance_track(&mut track, 20, 0.0, 0.0);
+        assert_eq!(track.exhaustion, 0.0);
+        assert_eq!(track.saturation, 0.0);
+    }
+
+    #[test]
+    fn saturation_prefers_the_servers_value() {
+        let value = saturation_from(7.0, Some(sync(3.0, 1.0)), None);
+        assert_eq!(value, 3.0);
+    }
+
+    #[test]
+    fn saturation_uses_the_estimate_without_a_server() {
+        let track = Track {
+            saturation: 2.5,
+            ..Track::default()
+        };
+        assert_eq!(saturation_from(7.0, None, Some(track)), 2.5);
+    }
+
+    #[test]
+    fn saturation_falls_back_to_the_client() {
+        assert_eq!(saturation_from(7.25, None, None), 7.25);
+    }
+
+    #[test]
+    fn exhaustion_prefers_the_servers_value() {
+        let value = exhaustion_from(5.5, Some(sync(3.0, 1.5)), None);
+        assert_eq!(value, 1.5);
+    }
+
+    #[test]
+    fn exhaustion_uses_the_estimate_without_a_server() {
+        let track = Track {
+            exhaustion: 2.25,
+            ..Track::default()
+        };
+        assert_eq!(exhaustion_from(5.5, None, Some(track)), 2.25);
+    }
+
+    #[test]
+    fn exhaustion_folds_into_one_cycle() {
+        assert!(close(exhaustion_from(5.5, None, None), 1.5));
+        assert!(close(exhaustion_from(2.0, None, None), 2.0));
+    }
+
+    // ---- Reading a food from its components ------------------------------------------------
+
+    fn tag_food(nutrition: i32, saturation: f32, always: bool) -> Tag {
+        Tag::compound([
+            ("nutrition", Tag::Int(nutrition)),
+            ("saturation", Tag::Float(saturation.to_bits())),
+            ("can_always_eat", Tag::Byte(if always { 1 } else { 0 })),
+        ])
+    }
+
+    fn effect(id: &str, duration: i32, amplifier: i32) -> Tag {
+        Tag::compound([
+            ("id", Tag::String(id.into())),
+            ("duration", Tag::Int(duration)),
+            ("amplifier", Tag::Byte(amplifier as i8)),
+        ])
+    }
+
+    fn consumable(effects: Vec<Tag>) -> Tag {
+        Tag::compound([(
+            "on_consume_effects",
+            Tag::List(vec![Tag::compound([("effects", Tag::List(effects))])]),
+        )])
+    }
+
+    #[test]
+    fn food_reads_its_numbers() {
+        let food = food_from_tags(&tag_food(6, 7.2, false), None).expect("food");
+        assert_eq!(food.nutrition, 6);
+        assert!(close(food.saturation, 7.2));
+        assert!(!food.always);
+        assert!(!food.rotten);
+        assert_eq!(food.regeneration, 0.0);
+    }
+
+    #[test]
+    fn food_reads_can_always_eat() {
+        let food = food_from_tags(&tag_food(4, 1.2, true), None).expect("food");
+        assert!(food.always);
+    }
+
+    #[test]
+    fn food_needs_a_nutrition_value() {
+        let tag = Tag::compound([("saturation", Tag::Float(1.0f32.to_bits()))]);
+        assert!(food_from_tags(&tag, None).is_none());
+    }
+
+    #[test]
+    fn food_marks_harmful_effects_rotten() {
+        let tag = consumable(vec![effect("minecraft:poison", 100, 0)]);
+        let food = food_from_tags(&tag_food(4, 0.4, false), Some(&tag)).expect("food");
+        assert!(food.rotten);
+    }
+
+    #[test]
+    fn food_keeps_beneficial_effects_clean() {
+        let tag = consumable(vec![effect("minecraft:speed", 100, 0)]);
+        let food = food_from_tags(&tag_food(4, 0.4, false), Some(&tag)).expect("food");
+        assert!(!food.rotten);
+        assert_eq!(food.regeneration, 0.0);
+    }
+
+    #[test]
+    fn food_counts_regeneration_ticks() {
+        let tag = consumable(vec![effect("minecraft:regeneration", 100, 0)]);
+        let food = food_from_tags(&tag_food(4, 0.4, false), Some(&tag)).expect("food");
+        assert_eq!(food.regeneration, 2.0);
+
+        let stronger = consumable(vec![effect("minecraft:regeneration", 100, 1)]);
+        let food = food_from_tags(&tag_food(4, 0.4, false), Some(&stronger)).expect("food");
+        assert_eq!(food.regeneration, 4.0);
     }
 }
