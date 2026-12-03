@@ -2,6 +2,8 @@
 
 ## 1.1.0 — Sunrise port
 
+Release: [v1.1.0-sunrise.1](https://github.com/ejux/appleskin_sunrise/releases/tag/v1.1.0-sunrise.1)
+
 - Ported AppleSkin from Xileon-exe's Horizon port to a **native Rust Sunrise mod**.
 - Added the saturation overlay, exhaustion underlay, held-food preview, estimated-health overlay,
   off-hand support and vanilla-style HUD icon animation matching.

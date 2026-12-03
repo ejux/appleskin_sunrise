@@ -121,7 +121,7 @@ Cargo.toml                           Rust crate and pinned SDK build
 - **[Xileon-exe](https://github.com/Xileon-exe)** — original Horizon port this project is ported from.
 - **[squeek502](https://github.com/squeek502)** and contributors — original AppleSkin.
 
-See [`CONTRIBUTORS.md`](CONTRIBUTORS.md) and the repository's [contributors graph](https://github.com/ejux/appleskin_sunrise/graphs/contributors).
+See [`CONTRIBUTORS.md`](CONTRIBUTORS.md), [`CONTRIBUTING.md`](CONTRIBUTING.md), and the repository's [contributors graph](https://github.com/ejux/appleskin_sunrise/graphs/contributors).
 
 ## AI disclosure
 
