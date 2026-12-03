@@ -1,8 +1,6 @@
 <div align="center">
 
-<img src="docs/images/banner.png" alt="AppleSkin for Sunrise" width="100%">
-
-<br>
+# AppleSkin for Sunrise
 
 [![Sunrise](https://img.shields.io/badge/Sunrise-26.3-2cc4d6?style=flat-square)](https://playsunrise.net)
 [![Minecraft](https://img.shields.io/badge/Minecraft-Java%2026.3-62b47a?style=flat-square)](https://www.minecraft.net)
@@ -12,7 +10,7 @@
 
 **See the food values Minecraft hides: saturation, exhaustion, held-food previews, estimated health, and tooltips.**
 
-[Install](#install) · [Features](#features) · [Settings](#settings) · [Development](docs/DEVELOPING.md) · [Contributors](#contributors)
+[Install](#install) | [Features](#features) | [Settings](#settings) | [Development](docs/DEVELOPING.md) | [Contributors](#contributors)
 
 </div>
 
@@ -26,7 +24,7 @@ Nothing leaves your computer and nothing is written to your world.
 
 ### Saturation and held-food previews on the HUD
 
-![AppleSkin HUD overlays](docs/images/hud.png)
+<img src="docs/images/hud.png" alt="AppleSkin HUD overlays" width="100%">
 
 - **Saturation** is drawn as AppleSkin's golden outlines over the hunger icons that saturation covers.
 - **Held-food previews** pulse over the bar and show the hunger and saturation the food in your hand would restore.
@@ -36,7 +34,7 @@ Nothing leaves your computer and nothing is written to your world.
 
 ### Food values in tooltips
 
-![AppleSkin food tooltip](docs/images/tooltip.png)
+<p align="center"><img src="docs/images/tooltip.png" alt="AppleSkin food tooltip" width="420"></p>
 
 Every food item can show its hunger and saturation values as icon rows, read from the stack's own `minecraft:food` and `minecraft:consumable` components. The values come from the item, not a hard-coded table, so food added or changed by a data pack or another mod is handled too.
 
@@ -44,7 +42,7 @@ Choose **always show** or **show while holding `SHIFT`** in the settings.
 
 ### Food stats on the F3 screen
 
-![AppleSkin F3 food line](docs/images/debug.png)
+<p align="center"><img src="docs/images/debug.png" alt="AppleSkin F3 food line" width="640"></p>
 
 The debug screen gains a compact food line with the current hunger, saturation and exhaustion, including the `~` marker when a value is estimated on a server without the mod.
 
