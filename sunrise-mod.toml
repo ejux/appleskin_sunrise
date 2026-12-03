@@ -1,0 +1,12 @@
+id = "appleskin"
+name = "AppleSkin"
+version = "1.1.0"
+description = "Saturation, exhaustion, held-food previews, estimated health and food values in tooltips."
+authors = ["ejux"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+
+[native]
+game = "26.3"
+sunrise = "94256510f74e6843754e0a93fd9e4da7e45b1056"

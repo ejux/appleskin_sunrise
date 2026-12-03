@@ -1,4 +1,13 @@
+# Sunrise SDK fetched by cargo-sunrise-mod
+.sunrise/
+
+# Build output
 target/
-.horizon/
-Cargo.lock.bak
-*.hmod
+*.smod
+*.dll
+*.dll.a
+uses.json
+
+# Local logs and crash files
+*.log
+crash-*.txt

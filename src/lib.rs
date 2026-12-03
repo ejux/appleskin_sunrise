@@ -1,4 +1,7 @@
-//! AppleSkin for Horizon: a port of AppleSkin (Fabric, Unlicense), following its code.
+//! AppleSkin for Sunrise: a native Rust port of AppleSkin (Fabric, Unlicense), following its code.
+//!
+//! Ported from Xileon-exe's Horizon port, <https://github.com/Xileon-exe/appleskin_horizon>.
+//! The original AppleSkin is by squeek502, <https://github.com/squeek502/AppleSkin>.
 //!
 //! - the saturation, as AppleSkin's golden outlines over the food bar;
 //! - the exhaustion, as its dithered strip under the food bar;
@@ -8,8 +11,6 @@
 //! - the three values on the F3 screen;
 //! - the server's exhaustion, saturation and rules, sent to each client (vanilla keeps them to
 //!   itself), as AppleSkin does.
-mod icons_data;
-
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -20,8 +21,8 @@ use mod_api::{
     ClientHost, ClientTickPostEvent, DebugEntry, DebugEntryLinesEvent, DebugGroup, DrawContext,
     ComponentId, Flow, GameRuleValue, GuiDraw, GuiLayerPostEvent, GuiLayerPreEvent, Hand,
     HealthHudEvent, Hooks, Identifier, ItemResource, ItemStack, ItemTooltipEvent, PayloadCodec, PayloadId, PlayerLoggedInEvent,
-    RegisterDebugEntriesEvent, RegisterRuntimeSpritesEvent, RegistrationContext, Registrar,
-    RuntimeSprite, ServerHost, ServerTickEvent, SettingSpec, Tag, Text, TextureAtlas, ToClient,
+    RegisterDebugEntriesEvent, RegisterTextureAtlasesEvent, RegistrationContext, Registrar,
+    ServerHost, ServerTickEvent, SettingSpec, Tag, Text, TextureAtlasRegistration, ToClient,
     VarInt,
 };
 
@@ -43,8 +44,13 @@ const MAX_FOOD: i32 = 20;
 const MAX_EXHAUSTION: f32 = 4.0;
 const REGEN_EXHAUSTION_INCREMENT: f32 = 6.0;
 
-/// AppleSkin's sheet as a GUI sprite of the mod (`textures/icons.png`, 256x256).
-const SHEET: &str = "appleskin:gui/icons";
+/// AppleSkin's sheet as a GUI sprite of the mod (`textures/icons.png`, 256x256), under the name
+/// Sunrise gives a sprite of a mod-declared atlas.
+const SHEET: &str = "appleskin:gui/atlases/icons/appleskin/gui/icons";
+/// The same for a 7x7 tooltip icon (`appleskin:gui/saturation_*`).
+fn tip_sprite(path: &str) -> String {
+    format!("appleskin:gui/atlases/icons/appleskin/gui/{path}")
+}
 
 /// Vanilla's HUD sprites, named by path alone.
 const FOOD_FULL: &str = "gui/sprites/hud/food_full";
@@ -823,7 +829,7 @@ fn saturation_row(food: &Food) -> Text {
             } else {
                 4
             };
-            inline_sprite(&format!("appleskin:gui/saturation_{tag}_{cell}"))
+            inline_sprite(&tip_sprite(&format!("saturation_{tag}_{cell}")))
         })
         .collect();
     row(icons, text)
@@ -846,7 +852,7 @@ fn up_to_two_decimals(value: f32) -> String {
 #[derive(Default)]
 struct Mod;
 
-#[mod_api::horizon_mod]
+#[mod_api::sunrise_mod]
 impl Hooks for Mod {
     /// At start: the settings, and the channel the server's food state travels on.
     fn register(&self, r: &mut dyn Registrar, _: &RegistrationContext) {
@@ -873,23 +879,16 @@ impl Hooks for Mod {
     }
 
     /// Before each atlas build: AppleSkin's icons, as GUI sprites of the mod.
-    fn register_runtime_sprites(
+    fn register_texture_atlases(
         &self,
         _: &RegistrationContext,
-        event: &mut RegisterRuntimeSpritesEvent<'_>,
+        event: &mut RegisterTextureAtlasesEvent<'_>,
     ) {
-        let mut add = |path: &str, png: &[u8]| {
-            if let Ok(id) = Identifier::parse(&format!("appleskin:gui/{path}")) {
-                event.sprites.push(RuntimeSprite {
-                    atlas: TextureAtlas::Gui,
-                    id,
-                    png: png.to_vec(),
-                });
-            }
-        };
-        add("icons", icons_data::ICONS_PNG);
-        for (path, png) in icons_data::TOOLTIP_SATURATION {
-            add(path, png);
+        if let (Ok(atlas), Ok(definition)) = (
+            Identifier::parse("appleskin:icons"),
+            Identifier::parse("appleskin:icons"),
+        ) {
+            event.atlases.push(TextureAtlasRegistration { atlas, definition });
         }
     }
 
