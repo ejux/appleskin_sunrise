@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       build:
-        description: "Sunrise build to check (default: nightly)"
+        description: "Sunrise build to check: a build id, or 'newest' for the newest known build"
         required: false
-        default: nightly
+        default: newest
         type: string
 
 permissions:
@@ -33,10 +33,28 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev
 
-      - name: Check against the requested build
-        env:
-          BUILD: ${{ inputs.build || 'nightly' }}
-        run: ./cargo-sunrise-mod check --build "$BUILD"
+      - name: Find the build to check
+        id: build
+        run: |
+          wanted="${{ inputs.build || 'newest' }}"
+          if [ "$wanted" != "newest" ]; then
+            echo "id=$wanted" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # The registry's index lists the builds the launcher knows, newest last by date.
+          index=$(curl -fsSL https://sunrise-org.github.io/sunrise-mods/v2/index.json)
+          newest=$(printf '%s' "$index" \
+            | grep -oE '"id": "(dev|nightly)-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]+"' \
+            | sed -E 's/"id": "([a-z]+)-([0-9-]+)-([0-9a-f]+)"/\2 \1-\2-\3/' \
+            | sort | tail -n 1 | cut -d' ' -f2)
+          if [ -z "$newest" ]; then
+            # No index: check the build the mod is pinned to.
+            newest=$(sed -n 's/^sunrise = "\(.*\)"$/\1/p' sunrise-mod.toml)
+          fi
+          echo "id=$newest" >> "$GITHUB_OUTPUT"
+
+      - name: Check the build
+        run: ./cargo-sunrise-mod check --build "${{ steps.build.outputs.id }}"
 
       - name: Open an issue when it breaks
         if: failure()
@@ -47,7 +65,7 @@ jobs:
             gh issue create \
               --title 'Sunrise compatibility check failed' \
               --assignee ejux \
-              --body 'The scheduled check against the current Sunrise nightly failed. Run `cargo sunrise-mod pin`, fix the API breaks it reports, and close this issue.'
+              --body 'The scheduled check against the newest Sunrise build failed. Run `cargo sunrise-mod pin <build>`, fix the API breaks it reports, and close this issue.'
           fi
 
       - name: Close the issue when it passes
@@ -56,6 +74,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh issue list --state open --search 'Sunrise compatibility check failed in:title' --json number --jq '.[].number' |
-            while read -r number; do
-              gh issue close "$number" --comment "The current Sunrise nightly builds again."
-            done
+          while read -r number; do
+            gh issue close "$number" --comment "The current Sunrise build builds again."
+          done
