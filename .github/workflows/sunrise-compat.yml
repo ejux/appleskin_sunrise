@@ -5,6 +5,12 @@ on:
     # Daily at 09:17 UTC; GitHub may delay scheduled runs.
     - cron: "17 9 * * *"
   workflow_dispatch:
+    inputs:
+      build:
+        description: "Sunrise build to check (default: nightly)"
+        required: false
+        default: nightly
+        type: string
 
 permissions:
   contents: read
@@ -14,7 +20,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install the Sunrise mod tool
         run: |
@@ -27,8 +33,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev
 
-      - name: Check against the current nightly
-        run: ./cargo-sunrise-mod check --build nightly
+      - name: Check against the requested build
+        env:
+          BUILD: ${{ inputs.build || 'nightly' }}
+        run: ./cargo-sunrise-mod check --build "$BUILD"
 
       - name: Open an issue when it breaks
         if: failure()
