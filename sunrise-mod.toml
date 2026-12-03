@@ -1,6 +1,6 @@
 id = "appleskin"
 name = "AppleSkin"
-version = "1.2.0"
+version = "1.3.0"
 description = "Saturation, exhaustion, held-food previews, estimated health and food values in tooltips."
 authors = ["ejux"]
 license = "Unlicense"
