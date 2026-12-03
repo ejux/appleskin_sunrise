@@ -1,0 +1,59 @@
+name: Bug report
+description: Report a problem with AppleSkin for Sunrise.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a problem. Please fill in as much as you can; a clear reproduction saves a lot of time.
+  - type: input
+    id: mod-version
+    attributes:
+      label: AppleSkin version
+      description: The version from the release or the mod list.
+      placeholder: "1.1.0"
+    validations:
+      required: true
+  - type: input
+    id: sunrise-version
+    attributes:
+      label: Sunrise build
+      description: The version or nightly tag shown by the launcher.
+      placeholder: "nightly-2026-11-20-9425651"
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the smallest set of steps that reproduces the problem.
+      placeholder: |
+        1. Start a survival world
+        2. Hold cooked beef
+        3. Open the inventory
+        4. Hover the beef
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Paste the relevant part of logs/latest.log or attach a screenshot.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I am using the latest AppleSkin release.
+          required: true
+        - label: I checked that the problem still happens with other mods disabled.
+          required: false

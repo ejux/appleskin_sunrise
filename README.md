@@ -1,6 +1,8 @@
 <div align="center">
 
-# AppleSkin for Sunrise
+<img src="docs/images/banner.svg" alt="AppleSkin for Sunrise" width="100%">
+
+<br>
 
 [![Sunrise](https://img.shields.io/badge/Sunrise-26.3-2cc4d6?style=flat-square)](https://playsunrise.net)
 [![Minecraft](https://img.shields.io/badge/Minecraft-Java%2026.3-62b47a?style=flat-square)](https://www.minecraft.net)
@@ -10,39 +12,56 @@
 
 **See the food values Minecraft hides: saturation, exhaustion, held-food previews, estimated health, and tooltips.**
 
+[Install](#install) · [Features](#features) · [Settings](#settings) · [Development](docs/DEVELOPING.md) · [Contributors](#contributors)
+
 </div>
 
 AppleSkin for Sunrise is a **native Rust mod** for [Sunrise](https://playsunrise.net), the Minecraft Java Edition 26.3 client written in Rust. It is a port of [Xileon-exe's AppleSkin Horizon port](https://github.com/Xileon-exe/appleskin_horizon), which is itself a port of [squeek502's AppleSkin](https://github.com/squeek502/AppleSkin).
 
-The mod reads the game's own food data, so it also works with food added or changed by data packs and other mods. Nothing leaves your computer and nothing is written to your world.
+Minecraft keeps saturation and exhaustion in the background: the hunger bar shows food, but not the hidden buffer that decides how quickly you regenerate, or what a meal is really worth. AppleSkin for Sunrise puts those numbers back on screen, using the game's own food data so data-pack and modded food work too.
+
+Nothing leaves your computer and nothing is written to your world.
 
 ## Features
 
-- **Saturation overlay** — AppleSkin's golden outlines show the saturation hidden behind the hunger bar.
-- **Exhaustion underlay** — a strip under the hunger bar shows the exhaustion that drives saturation and regeneration.
-- **Held-food preview** — while you hold food, the hunger, saturation and estimated health it would restore pulse over the HUD.
-- **Off-hand support** — the preview also works when the food is in your off hand.
-- **Food tooltips** — hunger and saturation values appear in an item's tooltip, either always or while holding `SHIFT`.
-- **Estimated health** — hearts show how much health the held food could restore.
-- **Debug screen** — the F3 screen shows hunger, saturation and exhaustion.
-- **Multiplayer aware** — a server running the mod sends exact values to each client. On servers without it, the client estimates them from what the game sends.
-- **Vanilla animation matching** — HUD icons shake with the game's own low-health and low-saturation animations.
+### Saturation and held-food previews on the HUD
 
-## Requirements
+![AppleSkin HUD overlays](docs/images/hud.png)
 
-- A Sunrise profile on **Minecraft Java Edition 26.3**.
-- A launcher recent enough to support **native `.smod` mods**.
+- **Saturation** is drawn as AppleSkin's golden outlines over the hunger icons that saturation covers.
+- **Held-food previews** pulse over the bar and show the hunger and saturation the food in your hand would restore.
+- **Off-hand support** works when the main hand is empty and the food is in the off hand.
+- **Exhaustion** is drawn as a progress strip under the hunger bar, so you can see what is driving saturation loss and regeneration.
+- **Vanilla animation matching** makes the overlays shake with the game's own low-health and low-saturation animations.
+
+### Food values in tooltips
+
+![AppleSkin food tooltip](docs/images/tooltip.png)
+
+Every food item can show its hunger and saturation values as icon rows, read from the stack's own `minecraft:food` and `minecraft:consumable` components. The values come from the item, not a hard-coded table, so food added or changed by a data pack or another mod is handled too.
+
+Choose **always show** or **show while holding `SHIFT`** in the settings.
+
+### Food stats on the F3 screen
+
+![AppleSkin F3 food line](docs/images/debug.png)
+
+The debug screen gains a compact food line with the current hunger, saturation and exhaustion, including the `~` marker when a value is estimated on a server without the mod.
+
+### Estimated health
+
+When you are hurt and holding food, the hearts that the food could restore are previewed on the health bar. The estimate uses the game's regeneration rules, not just the food's hunger value.
 
 ## Install
 
-### From a built package
+### Use a release build
 
-1. Build `appleskin.smod` (see below), or use a release build.
-2. Put `appleskin.smod` in your Sunrise profile's `sunrise-native-mods` folder.
-3. Enable the mod in the launcher's **Mods** page if it is not already on.
+1. Download `appleskin.smod` from [Releases](https://github.com/ejux/appleskin_sunrise/releases/latest).
+2. Put it in your Sunrise profile's `sunrise-native-mods` folder.
+3. Enable **AppleSkin** in the launcher's **Mods** page if it is not already on.
 4. Press **Play**. The launcher compiles the native mod against the exact game build you are running.
 
-### From source
+### Build from source
 
 ```sh
 cargo sunrise-mod build
@@ -77,24 +96,32 @@ Open **Options → Mods → AppleSkin** in game.
 
 The mod is optional on both sides:
 
-- **Client only, on a vanilla server:** the client estimates saturation and exhaustion from the values the game exposes.
-- **Server with the mod:** the server sends exact exhaustion and saturation, plus the two game rules the health estimate needs. Clients without the mod ignore the message and still join.
-- **Client with the mod, server without it:** everything still works, using the estimated values.
+| Server | Client | Result |
+| --- | --- | --- |
+| Vanilla | With AppleSkin | Connects normally; saturation and exhaustion are estimated from the values the game sends. |
+| With AppleSkin | With AppleSkin | Exact exhaustion, saturation and regeneration rules are sent to the client. |
+| With AppleSkin | Without AppleSkin | Clients ignore the optional message and still join. |
 
 ## Development
 
 Build, test, and porting notes are in [`docs/DEVELOPING.md`](docs/DEVELOPING.md).
 
-Project layout:
-
 ```text
-src/lib.rs                         the mod: hooks, HUD drawing, tooltips, sync
+src/lib.rs                           hooks, HUD drawing, tooltips, server sync
 assets/appleskin/atlases/icons.json  Sunrise GUI atlas definition
 assets/appleskin/textures/gui/       HUD sheet and tooltip saturation icons
 assets/appleskin/lang/               settings translations
 sunrise-mod.toml                     Sunrise mod manifest
 Cargo.toml                           Rust crate and pinned SDK build
 ```
+
+## Contributors
+
+- **[ejux](https://github.com/ejux)** — Sunrise port, implementation, packaging and documentation.
+- **[Xileon-exe](https://github.com/Xileon-exe)** — original Horizon port this project is ported from.
+- **[squeek502](https://github.com/squeek502)** and contributors — original AppleSkin.
+
+See [`CONTRIBUTORS.md`](CONTRIBUTORS.md) and the repository's [contributors graph](https://github.com/ejux/appleskin_sunrise/graphs/contributors).
 
 ## AI disclosure
 

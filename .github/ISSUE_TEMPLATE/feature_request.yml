@@ -1,0 +1,33 @@
+name: Feature request
+description: Suggest a feature or compatibility improvement.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please explain the use case first, then the feature. Compatibility requests should name the other mod and the Sunrise build.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the gameplay or compatibility problem.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What should the mod do?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other approaches or workarounds you have tried.
+  - type: input
+    id: mod-version
+    attributes:
+      label: AppleSkin version
+      placeholder: "1.1.0"
