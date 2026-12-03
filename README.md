@@ -76,7 +76,7 @@ The F3 screen gains a compact `hunger, sat, exh` line. When a value is estimated
 
 The `.smod` is a source package: the launcher compiles it against your game build the first time it starts. There is nothing else to configure.
 
-> **The mod needs a Sunrise build from 22 November 2026 onwards.** That is when the game gained the HUD layers and the tooltip components the mod draws with. The launcher refuses an older build with *"its package was made with a newer tool than this game uses"*. Pick a newer build on the launcher's Nightly or Dev channel and the mod installs.
+> **The mod needs a recent Sunrise build.** It draws with the HUD layers and the typed tooltip components the game gained in late November 2026. On an older build the launcher refuses it with *"its package was made with a newer tool than this game uses"*. Pick a newer build on the launcher's Nightly or Dev channel and the mod installs.
 
 ## Settings
 
